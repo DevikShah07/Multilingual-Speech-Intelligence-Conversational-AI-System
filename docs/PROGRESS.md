@@ -19,12 +19,17 @@ Legend: [x] done and tested, [ ] not started, [~] in progress.
 - [x] Tests pass: backend 11 (pytest), frontend 3 (vitest), build OK, checked in browser
 
 ## Phase 2: Core speech processing
-- [ ] Validation + preprocessing (FFmpeg, Librosa)
-- [ ] Silero VAD
-- [ ] faster-whisper ASR
-- [ ] Transcript storage, edit, export
-- [ ] Audio Playground + Transcript Studio
-- [ ] Tests pass
+- [x] Validation + preprocessing (ffprobe/FFmpeg to 16 kHz mono PCM, optional loudnorm and afftdn, clipping/level checks)
+- [x] Silero VAD (threshold, padding, min speech/silence configurable); ASR runs only on speech via `clip_timestamps`, timestamps stay on the original timeline
+- [x] faster-whisper ASR: model size, CPU/GPU, INT8/FP16/FP32, beam, batched inference, auto/manual language, per-segment language re-detection, word timestamps, raw logprob / no-speech stats
+- [x] Transcript storage (versioned), edit with conflict check, export JSON/TXT/SRT/VTT
+- [x] Audio Playground (upload, mic recording, settings, stage-by-stage job status, original/processed waveforms with VAD regions) + Transcript Studio (click-to-play, word timestamps, search, edit, export)
+- [x] Tests: 29 automated (mocked ASR) + 1 real-model test
+- Deferred by plan: streaming partial transcripts and end-of-turn detection (Phase 6), Indic ASR adapter and Hindi/Gujarati accuracy (Phase 7)
+
+Measured on this machine (2026-12-09), Whisper small INT8 on CPU, one synthetic English sentence (Windows SAPI voice):
+WER 0.000, language `en` p=0.997. A 9.2 s clip took 5.9 s of ASR with batch size 4 (RTF 0.64, model already loaded).
+These are smoke checks, not benchmarks; Phase 7 measures real datasets.
 
 ## Phase 3: Speaker intelligence
 - [ ] pyannote diarization

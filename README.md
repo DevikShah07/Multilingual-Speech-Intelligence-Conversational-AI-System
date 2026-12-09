@@ -2,7 +2,7 @@
 
 Speech processing, analytics, RAG and a voice assistant for English, Hindi, Gujarati and Hinglish.
 
-Status: **Phase 1 (foundation) done.** See [docs/PROGRESS.md](docs/PROGRESS.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), plan: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md), machine audit: [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
+Status: **Phases 1–2 done** (foundation; preprocessing, VAD, ASR, transcripts). See [docs/PROGRESS.md](docs/PROGRESS.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), plan: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md), machine audit: [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
 
 ## Prerequisites
 
@@ -24,7 +24,7 @@ uv run uvicorn app.main:app --port 8080 --loop asyncio:SelectorEventLoop
 ```
 
 ```powershell
-cd backend; uv run python -m app.workers.runner
+cd backend; uv run python -m app.workers
 ```
 
 ```powershell

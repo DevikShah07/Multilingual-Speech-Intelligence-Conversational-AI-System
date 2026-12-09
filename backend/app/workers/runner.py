@@ -1,4 +1,4 @@
-"""Worker process: python -m app.workers.runner
+"""Worker process: python -m app.workers
 
 Handlers are registered per job type by the service phases (audio processing in Phase 2, etc.).
 """
@@ -60,14 +60,3 @@ async def main(poll_seconds: float = 1.0) -> None:
             except TimeoutError:
                 pass
 
-
-if __name__ == "__main__":
-    import sys
-
-    import app.workers.handlers  # noqa: F401  registers job handlers
-    if sys.platform == "win32":  # psycopg async needs the selector loop on Windows
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        pass
