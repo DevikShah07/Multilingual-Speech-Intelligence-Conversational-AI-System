@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: msi
+      POSTGRES_PASSWORD: msi
+      POSTGRES_DB: msi
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data, ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U msi"]
+      interval: 5s
+      retries: 10
+
+  # Full-stack services for Linux hosts. On the Windows dev machine the backend and worker run natively
+  # (see README); start only postgres with: docker compose up -d postgres
+  backend:
+    profiles: [full]
+    build: { context: ., dockerfile: docker/backend.Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://msi:msi@postgres:5432/msi
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8080"
+    ports: ["8080:8080"]
+    volumes: [appdata:/app/data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  worker:
+    profiles: [full]
+    build: { context: ., dockerfile: docker/backend.Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://msi:msi@postgres:5432/msi
+    command: python -m app.workers.runner
+    volumes: [appdata:/app/data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+volumes:
+  pgdata:
+  appdata:
