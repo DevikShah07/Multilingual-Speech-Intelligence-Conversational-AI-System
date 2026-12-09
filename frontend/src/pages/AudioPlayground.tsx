@@ -24,6 +24,7 @@ const DEFAULT_CFG: ProcessConfig = {
   normalize: false,
   noise_reduction: false,
   diarization: false,
+  speakers: { num_speakers: null, min_speakers: null, max_speakers: null },
 };
 const select = "h-9 w-full rounded-md border bg-transparent px-2 text-sm";
 
@@ -229,9 +230,22 @@ export default function AudioPlayground() {
                        onChange={(e) => setAsr({ multilingual: e.target.checked })} />
                 Re-detect language per segment (code-mixed audio)
               </label>
-              <label className="flex items-center gap-2 text-muted-foreground">
-                <input type="checkbox" disabled checked={false} /> Speaker diarization (added in Phase 3)
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={cfg.diarization}
+                         onChange={(e) => setCfg((c) => ({ ...c, diarization: e.target.checked }))} />
+                  Speaker diarization (pyannote, CPU)
+                </label>
+                {cfg.diarization && (
+                  <label className="flex items-center gap-2">
+                    Speakers
+                    <Input type="number" min={1} max={20} placeholder="auto" className="h-8 w-20"
+                           value={cfg.speakers.num_speakers ?? ""}
+                           onChange={(e) => setCfg((c) => ({ ...c, speakers: { ...c.speakers,
+                             num_speakers: e.target.value ? Math.max(1, Math.min(20, +e.target.value)) : null } }))} />
+                  </label>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-3 sm:col-span-2">
               <Button onClick={process} disabled={!recordingId || !!running}>

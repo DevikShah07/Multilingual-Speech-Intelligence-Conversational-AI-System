@@ -65,7 +65,9 @@ export interface Segment {
   no_speech_prob: number;
   compression_ratio: number;
   words: Word[];
-  speaker?: string;
+  speaker?: string | null;
+  overlap?: boolean;
+  ambiguous?: boolean;
   edited?: boolean;
   original_text?: string;
 }
@@ -81,6 +83,7 @@ export interface TranscriptData {
   audio: Record<string, unknown>;
   config: Record<string, unknown>;
   speaker_names: Record<string, string>;
+  speaker_turns?: { start: number; end: number; speaker: string }[] | null;
 }
 export interface Transcript {
   recording_id: string;
@@ -103,4 +106,33 @@ export interface ProcessConfig {
   normalize: boolean;
   noise_reduction: boolean;
   diarization: boolean;
+  speakers: { num_speakers: number | null; min_speakers: number | null; max_speakers: number | null };
+}
+export interface SpeakerStats {
+  talk_time_s: number;
+  talk_share: number;
+  talk_to_listen_ratio: number | null;
+  turns: number;
+  words: number;
+  words_per_minute: number | null;
+  f0_median_hz: number | null;
+  f0_std_hz: number | null;
+  energy_mean_db: number | null;
+  energy_std_db: number | null;
+}
+export interface Acoustic {
+  duration_s: number;
+  speakers: Record<string, SpeakerStats>;
+  diarized: boolean;
+  silence_s: number;
+  silence_ratio: number;
+  pauses: { count: number; per_minute: number; mean_s: number; min_pause_s: number };
+  overlap: { total_s: number; regions: SpeechRegion[] };
+  possible_interruptions: { time: number; by: string; of: string; overlap_s: number }[];
+  notes: string[];
+}
+export interface Analytics {
+  recording_id: string;
+  speaker_names: Record<string, string>;
+  acoustic: Acoustic;
 }

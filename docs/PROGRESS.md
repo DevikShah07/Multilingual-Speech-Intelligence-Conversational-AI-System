@@ -32,10 +32,12 @@ WER 0.000, language `en` p=0.997. A 9.2 s clip took 5.9 s of ASR with batch size
 These are smoke checks, not benchmarks; Phase 7 measures real datasets.
 
 ## Phase 3: Speaker intelligence
-- [ ] pyannote diarization
-- [ ] Alignment with overlap/ambiguity handling
-- [ ] Acoustic analytics
-- [ ] Tests pass
+- [x] pyannote.audio 4.2 diarization on CPU (`speaker-diarization-community-1`), auto or fixed speaker count, min/max range; refuses clearly without HF_TOKEN
+- [x] Alignment: words assigned by timestamp overlap, segments split at speaker changes, `overlap` / `ambiguous` / unknown-speaker flags instead of guessed labels, stable SPEAKER_1..N labels
+- [x] Acoustic analytics: talk time/share, talk-to-listen, turns, words, WPM, silence, pauses, overlap regions, possible interruptions, YIN f0 and RMS energy per speaker
+- [x] Speaker rename (validated), `GET /api/analytics/{id}`, speaker colours in Transcript Studio, Speech Analytics page (acoustic part, click-to-play timeline)
+- [x] Tests: 37 automated (mocked diarization)
+- [ ] Real pyannote run: blocked until the HF account accepts the model's gated-access terms
 
 ## Phase 4: LLM intelligence
 - [ ] vLLM + Gemma VRAM load test (measured)

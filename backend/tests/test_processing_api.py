@@ -44,7 +44,7 @@ async def test_process_store_edit_export(client, auth, tmp_path, fake_asr):
     rid = await _upload(client, auth, tmp_path)
     job = await _process(client, auth, rid, vad_enabled=False)
     assert job["status"] == "succeeded", job
-    assert [s["name"] for s in job["stages"]] == ["validation", "preprocessing", "quality", "asr"]
+    assert [s["name"] for s in job["stages"]] == ["validation", "preprocessing", "quality", "asr", "acoustic_analytics"]
     assert all(s["status"] == "succeeded" and "seconds" in s for s in job["stages"])
     assert fake_asr == [None]
 
@@ -93,14 +93,16 @@ async def test_asr_failure_is_recorded(client, auth, tmp_path, monkeypatch):
     assert job["stages"][-1]["name"] == "asr" and job["stages"][-1]["status"] == "failed"
 
 
-async def test_access_control_and_validation(client, auth, tmp_path):
+async def test_access_control_and_validation(client, auth, tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "hf_token", "")
     rid = await _upload(client, auth, tmp_path)
     other = await make_user(client, email="b@example.com")
     assert (await client.post("/api/audio/process", headers=other, json={"recording_id": rid})).status_code == 404
     assert (await client.get(f"/api/transcripts/{rid}", headers=other)).status_code == 404
     assert (await client.get(f"/api/recordings/{rid}/audio", headers=other)).status_code == 404
     r = await client.post("/api/audio/process", headers=auth, json={"recording_id": rid, "diarization": True})
-    assert r.json()["error"]["code"] == "not_available"
+    assert r.json()["error"]["code"] == "diarization_unavailable"  # no HF_TOKEN in tests
     r = await client.post("/api/audio/process", headers=auth, json={"recording_id": rid, "asr": {"beam_size": 99}})
     assert r.status_code == 422
     assert (await client.get(f"/api/transcripts/{rid}", headers=auth)).status_code == 404
@@ -126,3 +128,40 @@ async def test_concurrent_jobs_each_processed_once(client, auth, tmp_path, fake_
         from sqlalchemy import select
         jobs = (await db.scalars(select(Job))).all()
     assert {j.status for j in jobs} == {"succeeded"} and len(fake_asr) == 3
+
+
+async def test_diarized_processing_rename_and_analytics(client, auth, tmp_path, fake_asr, monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "hf_token", "test-token")
+    monkeypatch.setattr(pipeline, "diarize", lambda y, cfg: [
+        {"start": 0.0, "end": 1.0, "speaker": "spk_x"}, {"start": 0.9, "end": 2.0, "speaker": "spk_y"}])
+    rid = await _upload(client, auth, tmp_path)
+    job = await _process(client, auth, rid, vad_enabled=False, diarization=True, speakers={"num_speakers": 2})
+    assert job["status"] == "succeeded", job
+    names = [s["name"] for s in job["stages"]]
+    assert names[-3:] == ["diarization", "alignment", "acoustic_analytics"]
+
+    tr = (await client.get(f"/api/transcripts/{rid}", headers=auth)).json()
+    assert [(s["speaker"], s["text"]) for s in tr["data"]["segments"]] == [("SPEAKER_1", "hello"), ("SPEAKER_2", "world")]
+
+    r = await client.patch(f"/api/transcripts/{rid}", headers=auth,
+                           json={"version": tr["version"], "speaker_names": {"SPEAKER_1": " Agent "}})
+    assert r.json()["data"]["speaker_names"] == {"SPEAKER_1": "Agent"}
+    bad = await client.patch(f"/api/transcripts/{rid}", headers=auth,
+                             json={"version": r.json()["version"], "speaker_names": {"SPEAKER_9": "x"}})
+    assert bad.json()["error"]["code"] == "unknown_speaker"
+    srt = (await client.get(f"/api/transcripts/{rid}/export?format=srt", headers=auth)).text
+    assert "Agent: hello" in srt
+
+    a = (await client.get(f"/api/analytics/{rid}", headers=auth)).json()
+    assert set(a["acoustic"]["speakers"]) == {"SPEAKER_1", "SPEAKER_2"}
+    assert a["acoustic"]["overlap"]["total_s"] == 0.1 and a["speaker_names"] == {"SPEAKER_1": "Agent"}
+    other = await make_user(client, email="c@example.com")
+    assert (await client.get(f"/api/analytics/{rid}", headers=other)).status_code == 404
+
+
+async def test_bad_speaker_range_rejected(client, auth, tmp_path):
+    rid = await _upload(client, auth, tmp_path)
+    r = await client.post("/api/audio/process", headers=auth,
+                          json={"recording_id": rid, "speakers": {"min_speakers": 3, "max_speakers": 2}})
+    assert r.status_code == 422

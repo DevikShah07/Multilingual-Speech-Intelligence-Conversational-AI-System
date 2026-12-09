@@ -1,4 +1,4 @@
-"""Pipeline A (Phase 2 part): validate → preprocess → quality → VAD → ASR → structured transcript.
+"""Pipeline A: validate → preprocess → quality → VAD → ASR → diarization → alignment → acoustic analytics.
 
 Each stage records input/output summaries, config, model, timing and status for the Pipeline Inspector.
 Blocking model work runs in a thread so the worker's event loop stays responsive.
@@ -9,8 +9,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from app.services.alignment.align import assign_speakers, overlap_regions, relabel
+from app.services.analytics.acoustic import analyze
 from app.services.asr.whisper import AsrConfig, transcribe
 from app.services.audio.preprocess import load, probe, quality, to_pcm16k
+from app.services.diarization.pyannote import DiarizationConfig, diarize
 from app.services.vad.silero import VadConfig, speech_segments
 
 
@@ -20,7 +23,8 @@ class ProcessConfig(BaseModel):
     vad_enabled: bool = True
     normalize: bool = False
     noise_reduction: bool = False
-    diarization: bool = False  # Phase 3
+    diarization: bool = False
+    speakers: DiarizationConfig = Field(default_factory=DiarizationConfig)
 
 
 class StageFailed(Exception):
@@ -73,8 +77,32 @@ async def run(original: Path, cfg: ProcessConfig) -> tuple[dict, list]:
                        "language_probability": asr["language_probability"]}
     a_rec["rtf"] = round(a_rec["seconds"] / max(meta["duration_s"], 1e-6), 3)
 
+    segments, turns = asr["segments"], None
+    if cfg.diarization:
+        d_rec, raw = await stage("diarization", lambda: diarize(y, cfg.speakers), input={"seconds": len(y) / 16_000},
+                                 config=cfg.speakers.model_dump(), model="pyannote/speaker-diarization-community-1")
+        turns = relabel(raw)
+        d_rec["output"] = {"speakers": len({t["speaker"] for t in turns}), "turns": len(turns),
+                           "overlap_regions": len(overlap_regions(turns))}
+        d_rec["rtf"] = round(d_rec["seconds"] / max(meta["duration_s"], 1e-6), 3)
+        al_rec, segments = await stage("alignment", lambda: assign_speakers(asr["segments"], turns),
+                                       input={"segments": len(asr["segments"]), "turns": len(turns)})
+        al_rec["output"] = {"segments": len(segments),
+                            "overlap_segments": sum(s["overlap"] for s in segments),
+                            "ambiguous_segments": sum(s["ambiguous"] for s in segments)}
+        if any(s["speaker"] is None for s in segments):
+            al_rec["warnings"].append("some words fall outside every speaker turn (speaker unknown)")
+
+    ac_rec, acoustic = await stage("acoustic_analytics", lambda: analyze(y, segments, turns, speech),
+                                   input={"segments": len(segments)}, model="librosa")
+    ac_rec["output"] = {"speakers": len(acoustic["speakers"]), "silence_s": acoustic["silence_s"],
+                        "overlap_s": acoustic["overlap"]["total_s"]}
+
     transcript = {
         **asr,
+        "segments": segments,
+        "speaker_turns": turns,
+        "acoustic": acoustic,
         "audio": {**meta, "quality": q.__dict__},
         "speech_segments": speech,
         "config": cfg.model_dump(),

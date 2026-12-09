@@ -10,6 +10,7 @@ import { api, download } from "@/services/api";
 import { useSelection } from "@/store/selection";
 import type { Recording, Segment, Transcript } from "@/types/api";
 import { cn } from "@/lib/utils";
+import { speakerColor, speakerName } from "@/lib/speakers";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", gu: "Gujarati" };
 
@@ -18,6 +19,7 @@ export default function TranscriptStudio() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [tr, setTr] = useState<Transcript | null>(null);
   const [edits, setEdits] = useState<Record<number, string>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [time, setTime] = useState(0);
@@ -32,6 +34,7 @@ export default function TranscriptStudio() {
   useEffect(() => {
     setTr(null);
     setEdits({});
+    setNames({});
     setError(null);
     if (recordingId) api.transcript(recordingId).then(setTr, (e) => setError(e.message));
   }, [recordingId]);
@@ -61,15 +64,17 @@ export default function TranscriptStudio() {
     if (!tr || !recordingId) return;
     try {
       const segs = Object.entries(edits).map(([id, text]) => ({ id: +id, text }));
-      setTr(await api.editTranscript(recordingId, tr.version, segs));
+      setTr(await api.editTranscript(recordingId, tr.version, segs, names));
       setEdits({});
+      setNames({});
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
-  const dirty = Object.keys(edits).length > 0;
   const d = tr?.data;
+  const speakers = [...new Set((d?.segments ?? []).map((s) => s.speaker).filter((s): s is string => !!s))].sort();
+  const dirty = Object.keys(edits).length > 0 || Object.values(names).some((n) => n.trim());
 
   return (
     <div className="space-y-6">
@@ -105,6 +110,25 @@ export default function TranscriptStudio() {
 
       {url && <audio ref={audio} src={url} controls className="w-full" onTimeUpdate={onTime} />}
 
+      {d && speakers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Speakers</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            {speakers.map((spk) => (
+              <label key={spk} className="flex items-center gap-2 text-sm">
+                <span className={cn("rounded border px-2 py-0.5 text-xs", speakerColor(spk))}>{spk}</span>
+                <Input className="h-8 w-40" maxLength={64} placeholder={speakerName(spk, d.speaker_names)}
+                       value={names[spk] ?? ""} onChange={(e) => setNames((n) => ({ ...n, [spk]: e.target.value }))}
+                       aria-label={`Name for ${spk}`} />
+              </label>
+            ))}
+            <p className="w-full text-xs text-muted-foreground">Type a name and press Save edits to rename a speaker.</p>
+          </CardContent>
+        </Card>
+      )}
+
       {d && (
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -134,7 +158,13 @@ export default function TranscriptStudio() {
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-mono">{fmtTime(s.start)}–{fmtTime(s.end)}</span>
-                        {s.speaker && <Badge variant="outline">{d.speaker_names[s.speaker] ?? s.speaker}</Badge>}
+                        {(s.speaker !== undefined) && (
+                          <span className={cn("rounded border px-2 py-0.5 font-medium", speakerColor(s.speaker))}>
+                            {speakerName(s.speaker, d.speaker_names)}
+                          </span>
+                        )}
+                        {s.overlap && <Badge variant="outline" title="Another speaker talks at the same time">overlap</Badge>}
+                        {s.ambiguous && <Badge variant="outline" title="Speaker assignment is uncertain">speaker uncertain</Badge>}
                         <span title="average log probability (uncalibrated)">logp {s.avg_logprob.toFixed(2)}</span>
                         <span title="no-speech probability (uncalibrated)">no-speech {s.no_speech_prob.toFixed(2)}</span>
                         {lowConf && <Badge variant="destructive">check</Badge>}

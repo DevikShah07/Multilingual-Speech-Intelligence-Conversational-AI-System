@@ -1,5 +1,5 @@
 import { useAuth } from "@/store/auth";
-import type { ApiErrorBody, Health, Job, ProcessConfig, Recording, Token, Transcript, User } from "@/types/api";
+import type { Analytics, ApiErrorBody, Health, Job, ProcessConfig, Recording, Token, Transcript, User } from "@/types/api";
 
 export class ApiError extends Error {
   status: number;
@@ -44,8 +44,12 @@ export const api = {
     request<Job>("/api/audio/process", { method: "POST", body: JSON.stringify({ recording_id, ...cfg }) }),
   job: (id: string) => request<Job>(`/api/jobs/${id}`),
   transcript: (id: string) => request<Transcript>(`/api/transcripts/${id}`),
-  editTranscript: (id: string, version: number, segments: { id: number; text: string }[]) =>
-    request<Transcript>(`/api/transcripts/${id}`, { method: "PATCH", body: JSON.stringify({ version, segments }) }),
+  editTranscript: (id: string, version: number, segments: { id: number; text: string }[],
+                   speaker_names: Record<string, string> = {}) =>
+    request<Transcript>(`/api/transcripts/${id}`, {
+      method: "PATCH", body: JSON.stringify({ version, segments, speaker_names }),
+    }),
+  analytics: (id: string) => request<Analytics>(`/api/analytics/${id}`),
   // audio and exports need the auth header, so they are fetched as blobs rather than linked directly
   blob: async (path: string) => {
     const res = await fetch(path, { headers: { Authorization: `Bearer ${useAuth.getState().token}` } });
