@@ -79,7 +79,7 @@ async def test_corrupted_upload_fails_at_validation(client, auth):
     r = await client.post("/api/audio/upload", headers=auth, files={"file": ("x.mp3", b"garbage" * 50)},
                           data={"consent": "true"})
     job = await _process(client, auth, r.json()["id"])
-    assert job["status"] == "failed" and job["error"].startswith("validation:")
+    assert job["status"] == "failed" and "validation: AudioError" in job["error"]
     assert job["stages"][0]["status"] == "failed"
 
 

@@ -5,8 +5,6 @@ from typing import Literal
 import numpy as np
 from pydantic import BaseModel, Field
 
-from app.core.config import ROOT
-
 MODEL_SIZES = ("tiny", "base", "small", "medium", "large-v3", "large-v3-turbo")
 LANGUAGES = {"en": "English", "hi": "Hindi", "gu": "Gujarati"}
 
@@ -25,8 +23,8 @@ class AsrConfig(BaseModel):
 @lru_cache(maxsize=2)
 def load_model(size: str, device: str, compute_type: str):
     from faster_whisper import WhisperModel
-    return WhisperModel(size, device=device, compute_type=compute_type,
-                        download_root=str(ROOT / "data" / "models" / "whisper"))
+    # default Hugging Face cache (~/.cache/huggingface/hub), shared with the other models
+    return WhisperModel(size, device=device, compute_type=compute_type)
 
 
 def transcribe(y: np.ndarray, cfg: AsrConfig, speech: list[dict] | None) -> dict:
