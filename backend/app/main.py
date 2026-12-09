@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api import auth, health, jobs, recordings
+from app.api import auth, health, jobs, processing, recordings
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.ratelimit import limiter
@@ -35,7 +35,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     register_error_handlers(app)
-    for r in (health.router, auth.router, recordings.router, jobs.router):
+    for r in (health.router, auth.router, recordings.router, processing.router, jobs.router):
         app.include_router(r)
     return app
 

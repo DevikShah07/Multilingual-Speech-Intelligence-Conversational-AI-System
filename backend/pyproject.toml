@@ -14,6 +14,12 @@ dependencies = [
   "slowapi>=0.1.9",
   "python-multipart>=0.0.18",
   "email-validator>=2.2",
+  "torch>=2.5",
+  "faster-whisper>=1.1",
+  "silero-vad>=5.1",
+  "librosa>=0.10",
+  "soundfile>=0.12",
+  "jiwer>=3.0",
 ]
 
 [dependency-groups]
@@ -28,3 +34,13 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 markers = ["real_model: needs downloaded models / hardware; skipped when unavailable"]
+
+# CPU-only PyTorch: the GPU is reserved for the LLM (see docs/ARCHITECTURE.md)
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }

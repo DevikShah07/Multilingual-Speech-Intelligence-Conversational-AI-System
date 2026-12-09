@@ -1,5 +1,5 @@
 import { useAuth } from "@/store/auth";
-import type { ApiErrorBody, Health, Recording, Token, User } from "@/types/api";
+import type { ApiErrorBody, Health, Job, ProcessConfig, Recording, Token, Transcript, User } from "@/types/api";
 
 export class ApiError extends Error {
   status: number;
@@ -40,4 +40,23 @@ export const api = {
     return request<Recording>("/api/audio/upload", { method: "POST", body: fd });
   },
   deleteRecording: (id: string) => request<void>(`/api/recordings/${id}`, { method: "DELETE" }),
+  process: (recording_id: string, cfg: ProcessConfig) =>
+    request<Job>("/api/audio/process", { method: "POST", body: JSON.stringify({ recording_id, ...cfg }) }),
+  job: (id: string) => request<Job>(`/api/jobs/${id}`),
+  transcript: (id: string) => request<Transcript>(`/api/transcripts/${id}`),
+  editTranscript: (id: string, version: number, segments: { id: number; text: string }[]) =>
+    request<Transcript>(`/api/transcripts/${id}`, { method: "PATCH", body: JSON.stringify({ version, segments }) }),
+  // audio and exports need the auth header, so they are fetched as blobs rather than linked directly
+  blob: async (path: string) => {
+    const res = await fetch(path, { headers: { Authorization: `Bearer ${useAuth.getState().token}` } });
+    if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+    return res.blob();
+  },
 };
+
+export async function download(path: string, filename: string) {
+  const url = URL.createObjectURL(await api.blob(path));
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  a.click();
+  URL.revokeObjectURL(url);
+}

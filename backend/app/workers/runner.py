@@ -63,6 +63,8 @@ async def main(poll_seconds: float = 1.0) -> None:
 
 if __name__ == "__main__":
     import sys
+
+    import app.workers.handlers  # noqa: F401  registers job handlers
     if sys.platform == "win32":  # psycopg async needs the selector loop on Windows
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     try:
