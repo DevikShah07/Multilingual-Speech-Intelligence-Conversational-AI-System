@@ -10,7 +10,7 @@ Legend: [x] done and tested, [ ] not started, [~] in progress.
 
 ## Phase 1: Foundation
 - [x] git init, monorepo layout, .gitignore, .env.example
-- [~] FFmpeg installed (winget install in progress), Docker Desktop running
+- [x] FFmpeg 9.1 installed (winget, user scope), Docker Desktop running
 - [x] Python 3.12 env (uv), FastAPI app, config, errors, Swagger
 - [x] Auth (JWT, argon2), rate limiting (slowapi), upload size/type limits, consent flag
 - [x] Postgres (Docker) + Alembic migrations (users, recordings, jobs)

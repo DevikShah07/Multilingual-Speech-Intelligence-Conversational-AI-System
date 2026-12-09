@@ -12,7 +12,7 @@ Measured on the development machine with `nvidia-smi`, `Get-CimInstance`, `py -0
 | Python | 3.15.2 (default), **3.12.6**, 3.11.9 | Use **3.12** for the backend. 3.15 is too new for PyTorch/ctranslate2 wheels. |
 | uv | 0.7.15 | Use uv for the Python env. |
 | Node / npm | 24.22.1 / 11.6.4 | Fine for Vite + React + TS. |
-| FFmpeg | **missing** | Required (preprocessing, video extraction, pyannote/torchcodec). Install via `winget install Gyan.FFmpeg`. |
+| FFmpeg | installed 9.1 (winget, 2026-12-09); was missing at audit | Required (preprocessing, video extraction, pyannote/torchcodec). Install via `winget install Gyan.FFmpeg`. |
 | Docker | Docker Desktop installed, **engine not running** | Needed for Postgres and for vLLM (Linux-only). |
 | WSL | Only `docker-desktop` distro, stopped | vLLM must run in a Linux container through WSL2. |
 | PostgreSQL | not installed natively | Run in Docker. |
